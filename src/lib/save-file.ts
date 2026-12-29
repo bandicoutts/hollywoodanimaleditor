@@ -27,6 +27,7 @@ export interface Character {
   BonusCardInfluencePoints?: number;
   bonusCards?: number[];
   birthDate?: string;
+  contract?: Record<string, unknown> | null;
   [key: string]: unknown;
 }
 
@@ -88,6 +89,7 @@ export interface StateJson {
   characters: Character[];
   technologies: Technology[];
   openedPerks: string[];
+  persistentVariables?: Record<string, unknown>;
   tagPool: TagPoolEntry[];
   buildings: Building[];
   milestones: Record<string, Milestone>;
@@ -190,4 +192,70 @@ export function hasActiveResearch(stateJson: StateJson): boolean {
 
 export function hasActiveConstruction(stateJson: StateJson): boolean {
   return (stateJson.buildings ?? []).some((b) => b.state === 1);
+}
+
+// ── Player staff ──────────────────────────────────────────────────────────────
+
+// The player's own staff: studioId is set (they're employed somewhere) but is
+// NOT one of the competitor studio ids keyed in competitorStudios. Verified
+// against save v0.8.74EA: player studio "PL", competitors GB/EM/HE/MA/SU.
+export function getPlayerStaff(stateJson: StateJson): Character[] {
+  const competitors = stateJson.competitorStudios ?? {};
+  return (stateJson.characters ?? []).filter(
+    (c) =>
+      typeof c.studioId === "string" &&
+      c.studioId !== "" &&
+      !(c.studioId in competitors)
+  );
+}
+
+// ── Perk effects on persistentVariables ───────────────────────────────────────
+// Unlocking a perk is not enough for some of them: their SET_* triggers also
+// write gameplay caps into stateJson.persistentVariables when research completes
+// in-game. The editor's perk toggles bypass that flow, so we recompute the caps
+// from openedPerks here. Verified against Perks.json (game v0.8.74EA):
+//   SET_TAG_SLOT_MAX (triggerType 65)     -> TAG_SLOT_MAX
+//   CONTRACT_YEARS_MAX (67)               -> CONTRACT_YEARS_MAX
+//   CONTRACT_MOVIES_MAX (68)              -> CONTRACT_MOVIES_MAX
+// Other trigger types (66, 69-78) use storage that hasn't been verified yet.
+
+export const PERK_PERSISTENT_EFFECTS: Record<string, Record<string, number>> = {
+  TAGS_SLOTS_6: { TAG_SLOT_MAX: 6 },
+  TAGS_SLOTS_7: { TAG_SLOT_MAX: 7 },
+  TAGS_SLOTS_8: { TAG_SLOT_MAX: 8 },
+  TAGS_SLOTS_9: { TAG_SLOT_MAX: 9 },
+  TAGS_SLOTS_10: { TAG_SLOT_MAX: 10 },
+  CONTRACT_5_YEARS: { CONTRACT_YEARS_MAX: 5 },
+  CONTRACT_10_YEARS: { CONTRACT_YEARS_MAX: 10 },
+  CONTRACT_5_MOVIES: { CONTRACT_MOVIES_MAX: 5 },
+  CONTRACT_10_MOVIES: { CONTRACT_MOVIES_MAX: 10 },
+};
+
+// Recompute persistent perk-effect variables from the unlocked perk list.
+// Only ever raises values; never downgrades a cap the game itself set higher.
+export function syncPersistentPerkEffects(stateJson: StateJson): void {
+  const opened = new Set(stateJson.openedPerks ?? []);
+  if (!opened.size) return;
+  if (
+    !stateJson.persistentVariables ||
+    typeof stateJson.persistentVariables !== "object"
+  ) {
+    stateJson.persistentVariables = {};
+  }
+  const vars = stateJson.persistentVariables;
+
+  const best: Record<string, number> = {};
+  for (const perkId of opened) {
+    const effects = PERK_PERSISTENT_EFFECTS[perkId];
+    if (!effects) continue;
+    for (const [name, value] of Object.entries(effects)) {
+      if (!(name in best) || value > best[name]) best[name] = value;
+    }
+  }
+
+  for (const [name, value] of Object.entries(best)) {
+    const current = vars[name];
+    if (typeof current === "number" && current >= value) continue;
+    vars[name] = value;
+  }
 }

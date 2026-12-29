@@ -5,6 +5,7 @@ import ModuleShell from "./ModuleShell";
 import { useSaveFile } from "@/context/SaveFileContext";
 import { ACTION_BTN, goldHover } from "@/lib/styles";
 import { PERK_GROUPS, PERK_LABELS, ALL_KNOWN_PERKS, HIDDEN_PERK_IDS, type PerkGroup } from "@/data/perks";
+import { syncPersistentPerkEffects } from "@/lib/save-file";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -207,6 +208,7 @@ export default function ResearchModule() {
         } else {
           s.openedPerks.push(id);
         }
+        syncPersistentPerkEffects(s);
       });
     },
     [updateStateJson]
@@ -219,6 +221,7 @@ export default function ResearchModule() {
         for (const id of ids) {
           if (!existing.has(id)) s.openedPerks.push(id);
         }
+        syncPersistentPerkEffects(s);
       }, groupLabel ? `Research — unlocked all in ${groupLabel}` : undefined);
     },
     [updateStateJson]
@@ -230,6 +233,7 @@ export default function ResearchModule() {
       for (const id of ALL_KNOWN_PERKS) {
         if (!existing.has(id)) s.openedPerks.push(id);
       }
+      syncPersistentPerkEffects(s);
     }, "Research — unlocked all perks");
   }, [updateStateJson]);
 

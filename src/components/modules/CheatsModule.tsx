@@ -1,9 +1,17 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import ModuleShell, { EmptyState } from "./ModuleShell";
 import { useSaveFile } from "@/context/SaveFileContext";
-import { formatDecimalString, hasActiveResearch, hasActiveConstruction } from "@/lib/save-file";
+import {
+  formatDecimalString,
+  hasActiveResearch,
+  hasActiveConstruction,
+  syncPersistentPerkEffects,
+  getPlayerStaff,
+} from "@/lib/save-file";
+import { KNOWN_LABELS, LABEL_INFO } from "./CharacterDetailPanel";
+import ConfirmDialog from "./ConfirmDialog";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -187,6 +195,32 @@ export default function CheatsModule() {
     [openedAgencies]
   );
 
+  // ── Staff cheats state ───────────────────────────────────────────────────
+
+  const [traitSelection, setTraitSelection] = useState<Set<string>>(new Set());
+  const [pendingTraitApply, setPendingTraitApply] = useState<{
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+  const [salaryResult, setSalaryResult] = useState<string | null>(null);
+  const [traitResult, setTraitResult] = useState<string | null>(null);
+
+  const playerStaff = useMemo(
+    () => (saveData?.stateJson ? getPlayerStaff(saveData.stateJson) : []),
+    [saveData]
+  );
+
+  const totalPayroll = useMemo(
+    () =>
+      playerStaff.reduce((sum, c) => {
+        const contract = c.contract as Record<string, unknown> | null | undefined;
+        return contract && typeof contract.monthlySalary === "string"
+          ? sum + parseFloat(contract.monthlySalary)
+          : sum;
+      }, 0),
+    [playerStaff]
+  );
+
   // ── Actions ───────────────────────────────────────────────────────────────
 
   const applyNegotiationBonus = useCallback(() => {
@@ -194,6 +228,7 @@ export default function CheatsModule() {
       for (const perkId of NEGOTIATION_PERKS) {
         if (!s.openedPerks.includes(perkId)) s.openedPerks.push(perkId);
       }
+      syncPersistentPerkEffects(s);
       for (const c of s.characters) {
         if (typeof c.BonusCardMoney === "number") c.BonusCardMoney = 4;
         if (typeof c.BonusCardInfluencePoints === "number") c.BonusCardInfluencePoints = 4;
@@ -287,6 +322,84 @@ export default function CheatsModule() {
     }, "Cheats — complete all construction");
   }, [updateStateJson]);
 
+  const toggleTrait = useCallback((label: string) => {
+    setTraitSelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  }, []);
+
+  const resetStaffSalaries = useCallback(() => {
+    // Count before the call: updateStateJson's updater runs inside
+    // setSaveData, so it does not execute synchronously.
+    const eligible = playerStaff.filter(
+      (c) => c.contract && typeof c.contract === "object"
+    ).length;
+    updateStateJson((s) => {
+      for (const c of getPlayerStaff(s)) {
+        const contract = c.contract as Record<string, unknown> | null | undefined;
+        if (contract && typeof contract === "object") {
+          contract.initialFee = "0.000";
+          contract.monthlySalary = "0.000";
+        }
+      }
+    }, "Cheats — reset all staff salaries to $0");
+    setSalaryResult(`Salaries reset to $0 on ${eligible} contracted staff`);
+  }, [updateStateJson, playerStaff]);
+
+  const applyTraitsToStaff = useCallback(
+    (mode: "add" | "remove") => {
+      const labels = [...traitSelection];
+      if (!labels.length) return;
+      const staffCount = playerStaff.length;
+      const doIt = () => {
+        updateStateJson(
+          (s) => {
+            for (const c of getPlayerStaff(s)) {
+              if (!Array.isArray(c.labels)) c.labels = [];
+              if (mode === "add") {
+                const list = c.labels as string[];
+                for (const label of labels) {
+                  if (!list.includes(label)) list.push(label);
+                }
+              } else {
+                c.labels = (c.labels as string[]).filter(
+                  (l) => !labels.includes(l)
+                );
+              }
+            }
+          },
+          `Cheats — ${mode === "add" ? "add" : "remove"} traits [${labels.join(", ")}] ${
+            mode === "add" ? "to" : "from"
+          } all staff`
+        );
+        setTraitResult(
+          `${mode === "add" ? "Added" : "Removed"} ${labels.length} trait${
+            labels.length !== 1 ? "s" : ""
+          } ${mode === "add" ? "on" : "from"} ${staffCount} staff`
+        );
+        setTraitSelection(new Set());
+      };
+      const cautions =
+        mode === "add"
+          ? (labels
+              .map((l) => LABEL_INFO[l]?.addCaution)
+              .filter(Boolean) as string[])
+          : [];
+      if (cautions.length) {
+        setPendingTraitApply({
+          message: `${cautions.join(" ")} Apply to all ${staffCount} staff?`,
+          onConfirm: doIt,
+        });
+      } else {
+        doIt();
+      }
+    },
+    [updateStateJson, traitSelection, playerStaff.length]
+  );
+
   if (!isLoaded || !saveData) {
     return (
       <ModuleShell title="Cheats & Mods" subtitle="One-click save file modifications">
@@ -304,7 +417,18 @@ export default function CheatsModule() {
   const speedupDisplay = parseFloat(currentSpeedup).toFixed(0) + "×";
 
   return (
-    <ModuleShell title="Cheats & Mods" subtitle="One-click save file modifications">
+    <>
+      {pendingTraitApply && (
+        <ConfirmDialog
+          message={pendingTraitApply.message}
+          onConfirm={() => {
+            pendingTraitApply.onConfirm();
+            setPendingTraitApply(null);
+          }}
+          onCancel={() => setPendingTraitApply(null)}
+        />
+      )}
+      <ModuleShell title="Cheats & Mods" subtitle="One-click save file modifications">
 
       {/* ── Resources ─────────────────────────────────────────────────────── */}
       <Section title="Resources">
@@ -536,6 +660,69 @@ export default function CheatsModule() {
         <p style={HINT}>Sets XP to 9,999,999 on every character (employed and fired)</p>
       </Section>
 
-    </ModuleShell>
+      {/* ── Staff Salaries ───────────────────────────────────────────────── */}
+      <Section title="Staff Salaries">
+        <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "10px", flexWrap: "wrap" }}>
+          <CheatButton label="Reset All Staff Salaries" onClick={resetStaffSalaries} />
+          <span style={{ ...HINT, color: "var(--color-text-secondary)" }}>
+            Payroll: <strong style={{ color: "var(--color-gold)" }}>${Math.round(totalPayroll).toLocaleString("en-GB")}</strong>/mo
+            across {playerStaff.length} staff
+          </span>
+        </div>
+        <p style={HINT}>
+          Sets monthly salary and initial fee to $0 on everyone contracted to your
+          studio. No raise requests once the undervalue-threshold config is set to 0.
+        </p>
+        {salaryResult && <p style={{ ...STATUS_OK, marginTop: "4px" }}>{salaryResult}</p>}
+      </Section>
+
+      {/* ── Staff Traits ─────────────────────────────────────────────────── */}
+      <Section title="Staff Traits">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginBottom: "10px" }}>
+          {KNOWN_LABELS.map((l) => {
+            const active = traitSelection.has(l);
+            const caution = Boolean(LABEL_INFO[l]?.addCaution);
+            return (
+              <button
+                key={l}
+                onClick={() => toggleTrait(l)}
+                title={LABEL_INFO[l]?.desc ?? l}
+                style={{
+                  fontFamily: "var(--font-ui)",
+                  fontSize: "10px",
+                  letterSpacing: "0.04em",
+                  color: active ? "#1a1612" : "var(--color-text-secondary)",
+                  background: active ? "var(--color-gold)" : "transparent",
+                  border: `1px solid ${active ? "var(--color-gold)" : "var(--color-border)"}`,
+                  padding: "3px 8px",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                {caution ? `⚠ ${l}` : l}
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
+          <CheatButton
+            label={`Add Selected to All Staff${traitSelection.size ? ` (${traitSelection.size})` : ""}`}
+            onClick={() => applyTraitsToStaff("add")}
+            color="#8fbc55"
+          />
+          <CheatButton
+            label={`Remove Selected from All Staff${traitSelection.size ? ` (${traitSelection.size})` : ""}`}
+            onClick={() => applyTraitsToStaff("remove")}
+          />
+        </div>
+        <p style={HINT}>
+          Applies to the {playerStaff.length} staff employed by your studio only. Hover a
+          trait for its description; caution-marked traits ask before applying.
+        </p>
+        {traitResult && <p style={{ ...STATUS_OK, marginTop: "4px" }}>{traitResult}</p>}
+      </Section>
+
+      </ModuleShell>
+    </>
   );
 }
