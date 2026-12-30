@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import ModuleShell, { EmptyState } from "./ModuleShell";
+import PillButton from "./PillButton";
 import { useSaveFile } from "@/context/SaveFileContext";
 import { formatDecimalString } from "@/lib/save-file";
 
@@ -453,6 +454,24 @@ export default function ResourcesModule() {
     [updateStateJson]
   );
 
+  const handleAllNegotiationItems = useCallback(
+    (value: number) => {
+      updateStateJson(
+        (s) => {
+          if (!s.otherCountableResources) s.otherCountableResources = {};
+          for (const item of NEGOTIATION_ITEMS) {
+            s.otherCountableResources[item.key] = value;
+            if (s.requestedCountableResources) s.requestedCountableResources[item.key] = 0;
+          }
+        },
+        value > 0
+          ? "All negotiation items set to max (99)"
+          : "All negotiation items set to 0"
+      );
+    },
+    [updateStateJson]
+  );
+
   const handleMaxAll = useCallback(() => {
     updateStateJson((s) => {
       s.budget = 1_000_000_000;
@@ -584,13 +603,23 @@ export default function ResourcesModule() {
       })}
 
       {/* Negotiation Items section */}
-      <div style={{ marginTop: "28px", paddingTop: "20px", borderTop: "1px solid var(--color-border)" }}>
-        <p style={{ fontFamily: "var(--font-ui)", fontSize: "10px", fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--color-text-muted)", marginBottom: "2px" }}>
-          Negotiation Items
-        </p>
-        <p style={{ fontFamily: "var(--font-ui)", fontSize: "11px", color: "var(--color-text-secondary)", marginBottom: "12px" }}>
-          Consumables used in negotiations and parties · max 99 each
-        </p>
+      <div style={{ marginTop: "28px", paddingTop: "20px", borderTop: "1px solid var(--color-border)", display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px" }}>
+        <div>
+          <p style={{ fontFamily: "var(--font-ui)", fontSize: "10px", fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--color-text-muted)", marginBottom: "2px" }}>
+            Negotiation Items
+          </p>
+          <p style={{ fontFamily: "var(--font-ui)", fontSize: "11px", color: "var(--color-text-secondary)", marginBottom: "12px" }}>
+            Consumables used in negotiations and parties · max 99 each
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: "6px", paddingTop: "2px" }}>
+          <PillButton active={false} onClick={() => handleAllNegotiationItems(0)} title="Set every negotiation item to 0">
+            Min All
+          </PillButton>
+          <PillButton active={false} onClick={() => handleAllNegotiationItems(ITEM_MAX)} title="Set every negotiation item to 99">
+            Max All
+          </PillButton>
+        </div>
       </div>
 
       {NEGOTIATION_ITEMS.map((item) => {
