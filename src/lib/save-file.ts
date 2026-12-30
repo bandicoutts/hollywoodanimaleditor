@@ -90,6 +90,10 @@ export interface StateJson {
   technologies: Technology[];
   openedPerks: string[];
   persistentVariables?: Record<string, unknown>;
+  // Befriended "titans" (police chief, bootlegger, etc.). Item2 is the favour
+  // points counter: verified via quest/service triggers (MAYOR_DAUGHTER +75,
+  // POLICE_FILM +50, POLICE_STUDIO_RAID -40). Item1's role is unverified.
+  openedTitans?: Record<string, { Item1?: number; Item2?: number }>;
   tagPool: TagPoolEntry[];
   buildings: Building[];
   milestones: Record<string, Milestone>;

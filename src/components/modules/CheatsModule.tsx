@@ -62,6 +62,23 @@ const RESEARCH_PRESETS = [
   { label: "Max (99×)", value: "99.000" },
 ] as const;
 
+// All befriendable "titans" (friends: police chief, bootlegger, mayor, etc.)
+// from Titans.json, game v0.8.74EA
+const TITAN_IDS = [
+  "ITALIAN_ALBERTO",
+  "ITALIAN_ARMANDO",
+  "KKK_OLBERICH",
+  "REICH_ZIBBELE",
+  "REICH_STELM",
+  "POLICE_WALLIS",
+  "BUSINESS_SIMMONS",
+  "JOURNALIST_RITA",
+  "IRELAND_DOYLE",
+  "MAYOR_CARPENTER",
+  "MAYOR_STRIPES",
+  "PROSECUTOR_STRIPES",
+] as const;
+
 // ── Shared styles ─────────────────────────────────────────────────────────────
 
 const SECTION_LABEL: React.CSSProperties = {
@@ -204,6 +221,13 @@ export default function CheatsModule() {
   } | null>(null);
   const [salaryResult, setSalaryResult] = useState<string | null>(null);
   const [traitResult, setTraitResult] = useState<string | null>(null);
+  const [friendValue, setFriendValue] = useState("200");
+  const [friendAlsoItem1, setFriendAlsoItem1] = useState(false);
+  const [friendResult, setFriendResult] = useState<string | null>(null);
+  const [pendingFriendApply, setPendingFriendApply] = useState<{
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   const playerStaff = useMemo(
     () => (saveData?.stateJson ? getPlayerStaff(saveData.stateJson) : []),
@@ -219,6 +243,11 @@ export default function CheatsModule() {
           : sum;
       }, 0),
     [playerStaff]
+  );
+
+  const openedTitans = useMemo(
+    () => saveData?.stateJson?.openedTitans ?? {},
+    [saveData]
   );
 
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -400,6 +429,55 @@ export default function CheatsModule() {
     [updateStateJson, traitSelection, playerStaff.length]
   );
 
+  const maxFriendPoints = useCallback(
+    (unlockAll: boolean) => {
+      const value = parseInt(friendValue, 10);
+      if (!Number.isFinite(value)) {
+        setFriendResult("Enter a valid number of points");
+        return;
+      }
+      const existingCount = Object.keys(openedTitans).length;
+      const newCount = unlockAll
+        ? TITAN_IDS.filter((id) => !(id in openedTitans)).length
+        : 0;
+      const doIt = () => {
+        updateStateJson(
+          (s) => {
+            if (!s.openedTitans || typeof s.openedTitans !== "object") {
+              s.openedTitans = {};
+            }
+            const titans = s.openedTitans;
+            const targets = unlockAll
+              ? (TITAN_IDS as readonly string[])
+              : Object.keys(titans);
+            for (const id of targets) {
+              if (!titans[id] || typeof titans[id] !== "object") {
+                titans[id] = { Item1: 0, Item2: 0 };
+              }
+              titans[id].Item2 = value;
+              if (friendAlsoItem1) titans[id].Item1 = value;
+            }
+          },
+          `Cheats — friend points ${value}${unlockAll ? " + unlock all titans" : ""}`
+        );
+        setFriendResult(
+          unlockAll
+            ? `Set ${value} points on all ${TITAN_IDS.length} titans (${newCount} newly added)`
+            : `Set ${value} points on ${existingCount} unlocked friend${existingCount !== 1 ? "s" : ""}`
+        );
+      };
+      if (unlockAll) {
+        setPendingFriendApply({
+          message: `This force-befriends all ${TITAN_IDS.length} titans, including ${newCount} you have not met in-game yet; their intro events may behave oddly. Set ${value} points on all of them?`,
+          onConfirm: doIt,
+        });
+      } else {
+        doIt();
+      }
+    },
+    [updateStateJson, friendValue, friendAlsoItem1, openedTitans]
+  );
+
   if (!isLoaded || !saveData) {
     return (
       <ModuleShell title="Cheats & Mods" subtitle="One-click save file modifications">
@@ -426,6 +504,16 @@ export default function CheatsModule() {
             setPendingTraitApply(null);
           }}
           onCancel={() => setPendingTraitApply(null)}
+        />
+      )}
+      {pendingFriendApply && (
+        <ConfirmDialog
+          message={pendingFriendApply.message}
+          onConfirm={() => {
+            pendingFriendApply.onConfirm();
+            setPendingFriendApply(null);
+          }}
+          onCancel={() => setPendingFriendApply(null)}
         />
       )}
       <ModuleShell title="Cheats & Mods" subtitle="One-click save file modifications">
@@ -720,6 +808,75 @@ export default function CheatsModule() {
           trait for its description; caution-marked traits ask before applying.
         </p>
         {traitResult && <p style={{ ...STATUS_OK, marginTop: "4px" }}>{traitResult}</p>}
+      </Section>
+
+      {/* ── Friends (Titans) ─────────────────────────────────────────────── */}
+      <Section title="Friends">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", marginBottom: "10px" }}>
+          {Object.keys(openedTitans).length === 0 ? (
+            <p style={HINT}>No friends unlocked yet in this save.</p>
+          ) : (
+            Object.entries(openedTitans).map(([id, v]) => (
+              <span
+                key={id}
+                style={{
+                  fontFamily: "var(--font-ui)",
+                  fontSize: "10px",
+                  letterSpacing: "0.04em",
+                  color: "var(--color-text-secondary)",
+                  border: "1px solid var(--color-border)",
+                  padding: "2px 8px",
+                }}
+              >
+                {id}: {v.Item1 ?? 0} / {v.Item2 ?? 0}
+              </span>
+            ))
+          )}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "10px", flexWrap: "wrap" }}>
+          <input
+            type="number"
+            value={friendValue}
+            onChange={(e) => setFriendValue(e.target.value)}
+            style={{
+              fontFamily: "var(--font-ui)",
+              fontSize: "11px",
+              color: "var(--color-text-primary)",
+              background: "var(--color-bg-raised)",
+              border: "1px solid var(--color-border)",
+              padding: "4px 8px",
+              outline: "none",
+              width: "72px",
+            }}
+          />
+          <label
+            style={{
+              fontFamily: "var(--font-ui)",
+              fontSize: "10px",
+              color: "var(--color-text-muted)",
+              display: "flex",
+              alignItems: "center",
+              gap: "6px",
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={friendAlsoItem1}
+              onChange={(e) => setFriendAlsoItem1(e.target.checked)}
+              style={{ margin: 0, cursor: "pointer" }}
+            />
+            also set 2nd counter
+          </label>
+          <CheatButton label="Max Friend Points" onClick={() => maxFriendPoints(false)} color="#8fbc55" />
+          <CheatButton label={`Unlock All ${TITAN_IDS.length} + Max`} onClick={() => maxFriendPoints(true)} />
+        </div>
+        <p style={HINT}>
+          Points move via quest rewards and service costs (mayor quest +75, police raid
+          -40; verified in config). 200 covers every service cost seen so far. The second
+          counter's purpose is unverified, so it is only set when ticked.
+        </p>
+        {friendResult && <p style={{ ...STATUS_OK, marginTop: "4px" }}>{friendResult}</p>}
       </Section>
 
       </ModuleShell>
