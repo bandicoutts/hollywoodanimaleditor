@@ -803,10 +803,12 @@ export default function DetailPanel({
   char,
   gameDate,
   onUpdate,
+  onRehire,
 }: {
   char: Character;
   gameDate: Date | null;
   onUpdate: (updater: (c: Character) => void) => void;
+  onRehire?: () => void;
 }) {
   const nameRef = useRef<HTMLInputElement>(null);
   const [editingName, setEditingName] = useState(false);
@@ -985,33 +987,64 @@ export default function DetailPanel({
             </span>
           </div>
         </div>
-        <button
-          onClick={maxAllStats}
-          style={{
-            fontFamily: "var(--font-ui)",
-            fontSize: "10px",
-            letterSpacing: "0.07em",
-            textTransform: "uppercase",
-            color: "var(--color-text-muted)",
-            background: "transparent",
-            border: "1px solid var(--color-border)",
-            padding: "3px 10px",
-            cursor: "pointer",
-            transition: "all 0.15s ease",
-            whiteSpace: "nowrap",
-            flexShrink: 0,
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = "var(--color-gold)";
-            e.currentTarget.style.borderColor = "var(--color-gold-mid)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = "var(--color-text-muted)";
-            e.currentTarget.style.borderColor = "var(--color-border)";
-          }}
-        >
-          Max All
-        </button>
+        <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+          {onRehire && !!char.previousContract && !char.contract && (
+            <button
+              onClick={onRehire}
+              title="Rebuilds a contract from this character's old terms and returns them to your studio. Salary weight is copied from a currently employed colleague with the same profession, so they ask for market-rate pay."
+              style={{
+                fontFamily: "var(--font-ui)",
+                fontSize: "10px",
+                letterSpacing: "0.07em",
+                textTransform: "uppercase",
+                color: "var(--color-gold)",
+                background: "transparent",
+                border: "1px solid var(--color-gold-mid)",
+                padding: "3px 10px",
+                cursor: "pointer",
+                transition: "all 0.15s ease",
+                whiteSpace: "nowrap",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--color-gold)";
+                e.currentTarget.style.color = "#111009";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+                e.currentTarget.style.color = "var(--color-gold)";
+              }}
+            >
+              Re-hire
+            </button>
+          )}
+          <button
+            onClick={maxAllStats}
+            style={{
+              fontFamily: "var(--font-ui)",
+              fontSize: "10px",
+              letterSpacing: "0.07em",
+              textTransform: "uppercase",
+              color: "var(--color-text-muted)",
+              background: "transparent",
+              border: "1px solid var(--color-border)",
+              padding: "3px 10px",
+              cursor: "pointer",
+              transition: "all 0.15s ease",
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.color = "var(--color-gold)";
+              e.currentTarget.style.borderColor = "var(--color-gold-mid)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.color = "var(--color-text-muted)";
+              e.currentTarget.style.borderColor = "var(--color-border)";
+            }}
+          >
+            Max All
+          </button>
+        </div>
       </div>
 
       <hr className="gold-divider" style={{ marginBottom: "20px" }} />

@@ -435,6 +435,66 @@ export default function CharactersModule() {
     [updateStateJson]
   );
 
+  // ── Re-hire departed staff ────────────────────────────────────────────────
+  // Rebuilds a contract from the character's closed previousContract, taking
+  // weightToSalary from a currently employed colleague with a shared profession
+  // so the re-hired character asks for market-rate pay instead of whatever
+  // weight their old contract ended on. Verified against save v0.8.74EA:
+  // state 2 + contract + studioId is exactly how employed staff are stored.
+
+  const handleRehire = useCallback(
+    (charId: number) => {
+      const current = characters.find((c) => c.id === charId);
+      const name = current ? displayName(current) : `Character #${charId}`;
+      updateStateJson((s) => {
+        const chars = s.characters ?? [];
+        const target = chars.find((c) => c.id === charId);
+        if (!target || target.contract || !target.previousContract) return;
+
+        const competitorIds = new Set(Object.keys(s.competitorStudios ?? {}));
+        const employed = chars.filter(
+          (c) =>
+            typeof c.studioId === "string" &&
+            c.studioId !== "" &&
+            !competitorIds.has(c.studioId) &&
+            c.contract
+        );
+        const studioId = employed[0]?.studioId as string | undefined;
+        if (!studioId) return;
+
+        const prev = target.previousContract as Record<string, unknown>;
+        const contract: Record<string, unknown> = { ...prev };
+
+        const profKeys = new Set(Object.keys(target.professions ?? {}));
+        const reference =
+          employed.find((c) =>
+            Object.keys(c.professions ?? {}).some((k) => profKeys.has(k))
+          ) ?? employed[0];
+        const refContract = reference?.contract as Record<string, unknown> | undefined;
+        if (refContract && typeof refContract.weightToSalary === "string") {
+          contract.weightToSalary = refContract.weightToSalary;
+        }
+
+        contract.offers = [];
+        contract.is5050 = false;
+        contract.Is5050 = false;
+        contract.payed5050 = false;
+        if (gameDate) {
+          const mm = String(gameDate.getMonth() + 1).padStart(2, "0");
+          const dd = String(gameDate.getDate()).padStart(2, "0");
+          contract.dateOfSigning = `${gameDate.getFullYear()}-${mm}-${dd}T00:00:00`;
+        }
+
+        target.contract = contract;
+        target.previousContract = null;
+        target.state = 2;
+        target.studioId = studioId;
+      });
+      showToast(`${name} re-hired — download the save to apply`);
+    },
+    [updateStateJson, gameDate, showToast, characters]
+  );
+
   // ── Global bulk actions ───────────────────────────────────────────────────
 
   const confirmBulkMaxAll = useCallback(() => {
@@ -1082,6 +1142,7 @@ export default function CharactersModule() {
               char={selectedChar}
               gameDate={gameDate}
               onUpdate={(updater) => handleUpdate(selectedChar.id, updater)}
+              onRehire={() => handleRehire(selectedChar.id)}
             />
           ) : (
             <div
