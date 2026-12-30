@@ -10,6 +10,7 @@ export type ModuleId =
   | "technologies"
   | "competitor-studios"
   | "milestones"
+  | "post-production"
   | "ai-scripts"
   | "cheats";
 
@@ -118,6 +119,15 @@ function IconAIScripts() {
   );
 }
 
+function IconPostProduction() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <rect x="1.5" y="3" width="13" height="10" rx="0" />
+      <polyline points="4,8 6.5,10.5 9,5.5 12,10.5" />
+    </svg>
+  );
+}
+
 function IconCheats() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
@@ -136,6 +146,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "technologies", label: "Technologies", icon: <IconTechnologies /> },
   { id: "competitor-studios", label: "Competitors", icon: <IconCompetitors /> },
   { id: "milestones", label: "Milestones", icon: <IconMilestones /> },
+  { id: "post-production", label: "Post-Production", icon: <IconPostProduction /> },
   { id: "ai-scripts", label: "Script Workshop", icon: <IconAIScripts /> },
   { id: "cheats", label: "Cheats & Mods", icon: <IconCheats /> },
 ];

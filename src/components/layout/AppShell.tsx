@@ -10,6 +10,7 @@ import ResearchModule from "@/components/modules/ResearchModule";
 import TechnologiesModule from "@/components/modules/TechnologiesModule";
 import CompetitorStudiosModule from "@/components/modules/CompetitorStudiosModule";
 import MilestonesModule from "@/components/modules/MilestonesModule";
+import PostProductionModule from "@/components/modules/PostProductionModule";
 import AIScriptsModule from "@/components/modules/AIScriptsModule";
 import CheatsModule from "@/components/modules/CheatsModule";
 
@@ -29,6 +30,8 @@ function ModuleContent({ active }: { active: ModuleId }) {
       return <CompetitorStudiosModule />;
     case "milestones":
       return <MilestonesModule />;
+    case "post-production":
+      return <PostProductionModule />;
     case "ai-scripts":
       return <AIScriptsModule />;
     case "cheats":
