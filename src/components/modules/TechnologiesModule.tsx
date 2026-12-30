@@ -61,6 +61,56 @@ const TECH_INFO: Record<string, TechInfo> = {
 const CAMERA_MANUFACTURER_ORDER = ["Dupler", "Hespro", "Blue Term", "Flumen"];
 const SOUND_MANUFACTURER_ORDER = ["Sonatone", "Frametone", "FilmSound"];
 
+// ── Full tech config catalogue (game VideoTech.json / AudioTech.json) ──────────
+// Used by "Add future techs" to create save entries the game hasn't created
+// yet. Mirrors TechManager::CreateTech exactly: id = nextTechId++,
+// currentPointsQPE = display QPE, releaseYear = config release year (0 for
+// quest techs), outDate = config out-date.
+
+interface TechConfigData {
+  type: 0 | 1;
+  format: string;
+  isColored: boolean;
+  qpe: [number, number, number];
+  releaseYear: number;
+  outDate: string;
+}
+
+const TECH_CONFIGS: Record<string, TechConfigData> = {
+  // Cameras
+  DUPLER: { type: 0, format: "35-mm", isColored: false, qpe: [1, 1, 2], releaseYear: 1927, outDate: "1931-05-06T00:00:00" },
+  HESPRO_STANDART: { type: 0, format: "35-mm", isColored: false, qpe: [2, 1, 1], releaseYear: 1930, outDate: "1936-09-09T00:00:00" },
+  HESPRO_QUEST: { type: 0, format: "35-mm", isColored: false, qpe: [4, 2, 2], releaseYear: 0, outDate: "1940-10-10T00:00:00" },
+  BLUE_TERM_IRIS_STANDART: { type: 0, format: "35-mm", isColored: false, qpe: [4, 3, 1], releaseYear: 1936, outDate: "1939-03-06T00:00:00" },
+  BLUE_TERM_IRIS_QUEST: { type: 0, format: "35-mm", isColored: false, qpe: [5, 3, 2], releaseYear: 0, outDate: "1943-07-07T00:00:00" },
+  DUPLER_COMPACT_STANDART: { type: 0, format: "16-mm", isColored: false, qpe: [2, 4, 4], releaseYear: 1942, outDate: "1946-02-02T00:00:00" },
+  DUPLER_COMPACT_QUEST: { type: 0, format: "16-mm", isColored: false, qpe: [3, 5, 3], releaseYear: 0, outDate: "1950-03-03T00:00:00" },
+  BLUE_TERM_VIVID: { type: 0, format: "35-mm", isColored: true, qpe: [4, 2, 2], releaseYear: 1939, outDate: "1948-06-05T00:00:00" },
+  FLUMEN_STANDART: { type: 0, format: "16-mm", isColored: false, qpe: [4, 5, 1], releaseYear: 1939, outDate: "1948-09-10T00:00:00" },
+  HESPRO_70_STANDART: { type: 0, format: "70-mm", isColored: false, qpe: [5, 3, 2], releaseYear: 1950, outDate: "1953-03-07T00:00:00" },
+  HESPRO_70_EXTRA_QUEST: { type: 0, format: "70-mm", isColored: false, qpe: [6, 4, 3], releaseYear: 0, outDate: "1958-03-07T00:00:00" },
+  BLUE_TERM_LUCID_STANDART: { type: 0, format: "35-mm", isColored: true, qpe: [5, 4, 3], releaseYear: 1951, outDate: "1955-05-08T00:00:00" },
+  BLUE_TERM_LUCID_DELUXE_QUEST: { type: 0, format: "35-mm", isColored: true, qpe: [6, 4, 5], releaseYear: 0, outDate: "1959-02-04T00:00:00" },
+  DUPLER_COMPACT_CF_STANDART: { type: 0, format: "16-mm", isColored: true, qpe: [3, 5, 4], releaseYear: 1953, outDate: "1958-03-02T00:00:00" },
+  DUPLER_COMPACT_CFS_QUEST: { type: 0, format: "16-mm", isColored: true, qpe: [4, 5, 5], releaseYear: 0, outDate: "1963-02-04T00:00:00" },
+  HESPRO_70_RAD_STANDART: { type: 0, format: "70-mm", isColored: true, qpe: [7, 4, 4], releaseYear: 1957, outDate: "1964-05-10T00:00:00" },
+  HESPRO_70_RAD_EXTRA_QUEST: { type: 0, format: "70-mm", isColored: true, qpe: [8, 5, 4], releaseYear: 0, outDate: "1969-07-11T00:00:00" },
+  FLUMEN_CELERE_STANDART: { type: 0, format: "8-mm", isColored: false, qpe: [4, 7, 5], releaseYear: 1960, outDate: "1968-08-06T00:00:00" },
+  FLUMEN_CELERE_PRO_QUEST: { type: 0, format: "8-mm", isColored: false, qpe: [5, 7, 6], releaseYear: 0, outDate: "1973-06-09T00:00:00" },
+  // Sound
+  SONATONE: { type: 1, format: "Mono On-Disk", isColored: false, qpe: [1, 2, 1], releaseYear: 1927, outDate: "1931-08-07T00:00:00" },
+  DOMINUS: { type: 1, format: "Mono On-Disk", isColored: false, qpe: [2, 2, 1], releaseYear: 1930, outDate: "1935-06-07T00:00:00" },
+  FRAMETONE_STANDART: { type: 1, format: "Mono On-Film", isColored: false, qpe: [3, 2, 1], releaseYear: 1934, outDate: "1940-04-07T00:00:00" },
+  FRAMETONE_QUEST: { type: 1, format: "Mono On-Film", isColored: false, qpe: [5, 3, 3], releaseYear: 0, outDate: "0001-01-01T00:00:00" },
+  FILMSOUND_STANDART: { type: 1, format: "Mono On-Film", isColored: false, qpe: [4, 5, 2], releaseYear: 1940, outDate: "1950-04-07T00:00:00" },
+  FRAMETONE_CLEAR_STANDART: { type: 1, format: "Mono On-Film", isColored: false, qpe: [7, 5, 6], releaseYear: 1950, outDate: "1952-08-06T00:00:00" },
+  FRAMETONE_CRYSTAL_CLEAR_QUEST: { type: 1, format: "Mono On-Film", isColored: false, qpe: [7, 6, 7], releaseYear: 0, outDate: "1957-06-04T00:00:00" },
+  FILMSOUND_ORGANUM_STANDART: { type: 1, format: "Stereo", isColored: false, qpe: [7, 3, 4], releaseYear: 1953, outDate: "1959-08-06T00:00:00" },
+  FILMSOUND_NOVUM_ORGANUM_QUEST: { type: 1, format: "Stereo", isColored: false, qpe: [7, 4, 5], releaseYear: 0, outDate: "1964-06-06T00:00:00" },
+  FRAMETONE_ALTUM_STANDART: { type: 1, format: "Mono On-Film", isColored: false, qpe: [9, 8, 7], releaseYear: 1957, outDate: "1962-08-06T00:00:00" },
+  FRAMETONE_PRAEALTUM_QUEST: { type: 1, format: "Mono On-Film", isColored: false, qpe: [9, 8, 8], releaseYear: 0, outDate: "1966-06-04T00:00:00" },
+};
+
 // ── QPE dots ──────────────────────────────────────────────────────────────────
 
 function StatDots({ label, value, color }: { label: string; value: number; color: string }) {
@@ -473,6 +523,48 @@ export default function TechnologiesModule() {
     [updateStateJson]
   );
 
+  const missingTechs = useMemo(() => {
+    const present = new Set(
+      technologies.map((t) => t.configId).filter((c): c is string => !!c)
+    );
+    return Object.keys(TECH_CONFIGS).filter((id) => !present.has(id));
+  }, [technologies]);
+
+  const addMissingTechs = useCallback(() => {
+    updateStateJson((s) => {
+      if (!Array.isArray(s.technologies)) s.technologies = [];
+      const present = new Set(
+        s.technologies.map((t) => t.configId).filter((c): c is string => !!c)
+      );
+      let nextId: number = (s.nextTechId as number) ?? 0;
+      for (const configId of Object.keys(TECH_CONFIGS)) {
+        if (present.has(configId)) continue;
+        const c = TECH_CONFIGS[configId];
+        s.technologies.push({
+          id: nextId++,
+          name: null,
+          configId,
+          type: c.type,
+          format: c.format,
+          isColored: c.isColored,
+          currentPointsQPE: [...c.qpe],
+          owned: false,
+          created: false,
+          releaseYear: c.releaseYear,
+          improvedFromId: -1,
+          improvedToId: -1,
+          lastSellInterestRoll: "0001-01-01T00:00:00",
+          sellData: [],
+          pavilionUsesData: {},
+          isMarkedToBeOutDated: false,
+          isOutDated: false,
+          outDate: c.outDate,
+        } as Technology);
+      }
+      s.nextTechId = nextId;
+    });
+  }, [updateStateJson]);
+
   return (
     <ModuleShell
       title="Technologies"
@@ -483,7 +575,47 @@ export default function TechnologiesModule() {
       ) : technologies.length === 0 ? (
         <EmptyState message="No technologies found in this save" />
       ) : (
-        <div style={{ display: "flex", gap: "16px" }}>
+        <>
+          {missingTechs.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "10px",
+                padding: "0 14px 10px 14px",
+              }}
+            >
+              <button
+                onClick={addMissingTechs}
+                style={{
+                  fontFamily: "var(--font-ui)",
+                  fontSize: "10px",
+                  letterSpacing: "0.06em",
+                  textTransform: "uppercase",
+                  color: "#c8a84b",
+                  background: "transparent",
+                  border: "1px solid #c8a84b55",
+                  padding: "2px 8px",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                }}
+              >
+                Add {missingTechs.length} future tech
+                {missingTechs.length === 1 ? "" : "s"}
+              </button>
+              <span
+                style={{
+                  fontFamily: "var(--font-ui)",
+                  fontSize: "9px",
+                  color: "var(--color-text-muted)",
+                }}
+              >
+                Creates save entries for technologies the game hasn't released
+                yet, so they can be toggled below
+              </span>
+            </div>
+          )}
+          <div style={{ display: "flex", gap: "16px" }}>
           <TechColumn
             label="Camera"
             color={TYPE_COLOR[0]}
@@ -500,7 +632,8 @@ export default function TechnologiesModule() {
             onToggle={toggleTech}
             onToggleAll={ownAll}
           />
-        </div>
+          </div>
+        </>
       )}
     </ModuleShell>
   );
