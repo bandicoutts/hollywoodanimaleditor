@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import ModuleShell, { EmptyState } from "./ModuleShell";
 import { useSaveFile } from "@/context/SaveFileContext";
 import { GHOST_BTN, SECTION_HEADER, goldHover } from "@/lib/styles";
@@ -89,6 +89,7 @@ const MILESTONE_GOALS: Record<string, string> = {
   POLICY_TRASH_1:                  "6.000",
   POLICY_TRASH_2:                  "1500000.000",
   POLICY_MAJOR_1:                  "8.000",
+  POLICY_MAJOR_2:                  "3.000",
   POLICY_MAJOR_3:                  "365.000",
   POLICY_BOUTIQUE_3:               "3.000",
   POLICY_CONVEYOR_1:               "3.000",
@@ -338,6 +339,19 @@ function MilestoneRow({
           }}
         >
           {label}
+          <span
+            title={milestone.id}
+            style={{
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontSize: "9px",
+              color: "var(--color-text-muted)",
+              letterSpacing: "0.02em",
+              marginLeft: "8px",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {milestone.id}
+          </span>
         </p>
         {description && (
           <p
@@ -517,6 +531,28 @@ export default function MilestonesModule() {
   const finishedCount = milestoneEntries.filter(([, m]) => m.finished).length;
   const enabledCount = functionalityEntries.filter(([, v]) => v).length;
 
+  const [query, setQuery] = useState("");
+
+  const q = query.trim().toLowerCase();
+  const filteredMilestoneEntries = q
+    ? milestoneEntries.filter(([id]) => {
+        const meta = MILESTONE_META[id];
+        const label = meta?.label ?? formatMilestoneLabel(id);
+        return (
+          id.toLowerCase().includes(q) ||
+          label.toLowerCase().includes(q) ||
+          (meta?.description ?? "").toLowerCase().includes(q)
+        );
+      })
+    : milestoneEntries;
+  const filteredFunctionalityEntries = q
+    ? functionalityEntries.filter(
+        ([key]) =>
+          key.toLowerCase().includes(q) ||
+          (FUNC_META[key]?.label ?? key).toLowerCase().includes(q)
+      )
+    : functionalityEntries;
+
   const toggleMilestoneFinished = useCallback(
     (id: string) => {
       updateStateJson((s) => {
@@ -542,6 +578,24 @@ export default function MilestonesModule() {
     },
     [updateStateJson]
   );
+
+  const unlockSpecialPostProd = useCallback(() => {
+    updateStateJson((s) => {
+      for (const id of [
+        "POLICY_ENABLE_MILE_7",
+        "POLICY_MAJOR_0",
+        "POLICY_MAJOR_1",
+        "POLICY_MAJOR_2",
+      ]) {
+        const m = s.milestones[id] as Milestone | undefined;
+        if (m && !m.finished) {
+          m.finished = true;
+          m.locked = false;
+          m.progress = MILESTONE_GOALS[id] ?? "1.000";
+        }
+      }
+    });
+  }, [updateStateJson]);
 
   const unlockAllMilestones = useCallback(() => {
     updateStateJson((s) => {
@@ -571,8 +625,8 @@ export default function MilestonesModule() {
     });
   }, [updateStateJson]);
 
-  const milestoneGroups = groupMilestones(milestoneEntries);
-  const funcGroups = groupFunctionalities(functionalityEntries);
+  const milestoneGroups = groupMilestones(filteredMilestoneEntries);
+  const funcGroups = groupFunctionalities(filteredFunctionalityEntries);
 
   return (
     <ModuleShell
@@ -586,6 +640,26 @@ export default function MilestonesModule() {
       {!isLoaded ? (
         <EmptyState message="Upload a save file to edit milestones and features" />
       ) : (
+        <div>
+        <div style={{ marginBottom: "14px" }}>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search milestones, features or save ids (e.g. MAJOR, orchestra, reputation)"
+            style={{
+              width: "100%",
+              maxWidth: "460px",
+              padding: "8px 12px",
+              fontFamily: "var(--font-ui)",
+              fontSize: "12px",
+              color: "var(--color-text-primary)",
+              background: "transparent",
+              border: "1px solid var(--color-border)",
+              outline: "none",
+              boxSizing: "border-box",
+            }}
+          />
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", alignItems: "start" }}>
           {/* Milestones column */}
           <div>
@@ -596,14 +670,25 @@ export default function MilestonesModule() {
                   {finishedCount}/{milestoneEntries.length}
                 </span>
               </p>
-              <button
-                onClick={unlockAllMilestones}
-                style={GHOST_BTN}
-                onMouseEnter={(e) => goldHover(e, true)}
-                onMouseLeave={(e) => goldHover(e, false)}
-              >
-                Unlock All Milestones
-              </button>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <button
+                  onClick={unlockSpecialPostProd}
+                  style={GHOST_BTN}
+                  title="Finishes the Behemoth milestone chain that gates Orchestra scoring, HesPro film prints and Panorama sound in post-production"
+                  onMouseEnter={(e) => goldHover(e, true)}
+                  onMouseLeave={(e) => goldHover(e, false)}
+                >
+                  Unlock Post-Prod Extras
+                </button>
+                <button
+                  onClick={unlockAllMilestones}
+                  style={GHOST_BTN}
+                  onMouseEnter={(e) => goldHover(e, true)}
+                  onMouseLeave={(e) => goldHover(e, false)}
+                >
+                  Unlock All Milestones
+                </button>
+              </div>
             </div>
             {milestoneGroups.length === 0 ? (
               <EmptyState message="No milestones found" />
@@ -671,6 +756,7 @@ export default function MilestonesModule() {
               ))
             )}
           </div>
+        </div>
         </div>
       )}
     </ModuleShell>
