@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import ModuleShell from "./ModuleShell";
 import { useSaveFile } from "@/context/SaveFileContext";
 import { GHOST_BTN, goldHover } from "@/lib/styles";
@@ -8,6 +8,9 @@ import {
   formatDecimalString,
   hasActiveResearch,
   hasActiveConstruction,
+  getActiveMovieStages,
+  MOVIE_STAGE_LABELS,
+  type Movie,
 } from "@/lib/save-file";
 
 function ActionCard({
@@ -114,6 +117,8 @@ export default function ResearchSpeedupModule() {
   const speedup = stateJson ? parseFloat(stateJson.overallPerkResearchSpeedup) || 0 : 0;
   const activeResearch = stateJson ? hasActiveResearch(stateJson) : false;
   const activeConstruction = stateJson ? hasActiveConstruction(stateJson) : false;
+  const activeMovies = stateJson ? getActiveMovieStages(stateJson) : [];
+  const [stageDaysRemaining, setStageDaysRemaining] = useState(7);
 
   const setSpeedup = useCallback(
     (value: number) => {
@@ -122,6 +127,73 @@ export default function ResearchSpeedupModule() {
       });
     },
     [updateStateJson]
+  );
+
+  // Movie stage controls. The game ticks daysSpent each work day and
+  // completes the stage once it reaches plannedDuration (assumed from save
+  // structure; progress mirrors daysSpent / plannedDuration in all saves
+  // examined). "Finish" sets daysSpent = plannedDuration so the next day
+  // tick completes the stage; "trim" lowers plannedDuration to
+  // daysSpent + N and recomputes progress to stay consistent.
+  const applyToMovieStage = useCallback(
+    (movieId: number, mode: "finish" | "trim", remaining: number) => {
+      updateStateJson((s) => {
+        const movies = (s.movies ?? []) as Movie[];
+        for (const m of movies) {
+          if (m.id !== movieId) continue;
+          const pd = m.currentStageProcessData;
+          if (
+            !pd ||
+            pd.status !== 2 ||
+            typeof pd.plannedDuration !== "number" ||
+            typeof pd.daysSpent !== "number"
+          ) {
+            continue;
+          }
+          if (mode === "finish") {
+            pd.daysSpent = pd.plannedDuration;
+            pd.progress = "1.000";
+          } else {
+            const target = pd.daysSpent + remaining;
+            if (pd.plannedDuration > target) {
+              pd.plannedDuration = target;
+              pd.progress = formatDecimalString(pd.daysSpent / target);
+            }
+          }
+        }
+      });
+    },
+    [updateStateJson]
+  );
+
+  const applyToAllMovieStages = useCallback(
+    (mode: "finish" | "trim") => {
+      updateStateJson((s) => {
+        const movies = (s.movies ?? []) as Movie[];
+        for (const m of movies) {
+          const pd = m.currentStageProcessData;
+          if (
+            !pd ||
+            pd.status !== 2 ||
+            typeof pd.plannedDuration !== "number" ||
+            typeof pd.daysSpent !== "number"
+          ) {
+            continue;
+          }
+          if (mode === "finish") {
+            pd.daysSpent = pd.plannedDuration;
+            pd.progress = "1.000";
+          } else {
+            const target = pd.daysSpent + stageDaysRemaining;
+            if (pd.plannedDuration > target) {
+              pd.plannedDuration = target;
+              pd.progress = formatDecimalString(pd.daysSpent / target);
+            }
+          }
+        }
+      });
+    },
+    [updateStateJson, stageDaysRemaining]
   );
 
   const completeResearch = useCallback(() => {
@@ -171,8 +243,8 @@ export default function ResearchSpeedupModule() {
 
   return (
     <ModuleShell
-      title="Research Speed & Construction"
-      subtitle="Speed up research, complete active processes, and finish construction"
+      title="Research, Construction & Movie Stages"
+      subtitle="Speed up research, complete construction, and fast-forward movie production stages"
     >
       {!isLoaded ? (
         <p style={{ fontFamily: "var(--font-ui)", fontSize: "12px", color: "var(--color-text-muted)" }}>
@@ -308,6 +380,169 @@ export default function ResearchSpeedupModule() {
               onAction={completeConstruction}
               color="var(--color-gold)"
             />
+          </div>
+          {/* Movie stage progress */}
+          <div
+            style={{
+              padding: "20px",
+              border: "1px solid var(--color-border-subtle)",
+              marginTop: "16px",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+                gap: "12px",
+                flexWrap: "wrap",
+                marginBottom: "16px",
+              }}
+            >
+              <div>
+                <p
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    fontSize: "15px",
+                    fontWeight: 600,
+                    color: "var(--color-text-primary)",
+                    marginBottom: "4px",
+                  }}
+                >
+                  Movie Stage Progress
+                </p>
+                <p
+                  style={{
+                    fontFamily: "var(--font-ui)",
+                    fontSize: "11px",
+                    color: "var(--color-text-secondary)",
+                    lineHeight: 1.5,
+                    maxWidth: "420px",
+                  }}
+                >
+                  Pre-production, production and post-production timers stored
+                  in the save. A stage appears here once it has started
+                  in-game. Finish jumps a stage to its end; trim shortens the
+                  remaining time.
+                </p>
+              </div>
+              {activeMovies.length > 0 && (
+                <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                  <button
+                    onClick={() => applyToAllMovieStages("finish")}
+                    style={GHOST_BTN}
+                    onMouseEnter={(e) => goldHover(e, true)}
+                    onMouseLeave={(e) => goldHover(e, false)}
+                  >
+                    Finish All
+                  </button>
+                  <button
+                    onClick={() => applyToAllMovieStages("trim")}
+                    style={GHOST_BTN}
+                    onMouseEnter={(e) => goldHover(e, true)}
+                    onMouseLeave={(e) => goldHover(e, false)}
+                  >
+                    Trim All to {stageDaysRemaining}d
+                  </button>
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    value={stageDaysRemaining}
+                    onChange={(e) =>
+                      setStageDaysRemaining(
+                        Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1))
+                      )
+                    }
+                    style={{
+                      width: "56px",
+                      fontFamily: "var(--font-ui)",
+                      fontSize: "11px",
+                      color: "var(--color-text-primary)",
+                      background: "var(--color-bg-raised)",
+                      border: "1px solid var(--color-border)",
+                      padding: "5px 6px",
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {activeMovies.length === 0 ? (
+              <p
+                style={{
+                  fontFamily: "var(--font-ui)",
+                  fontSize: "10px",
+                  color: "var(--color-text-muted)",
+                  letterSpacing: "0.04em",
+                }}
+              >
+                No movie stages currently running
+              </p>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {activeMovies.map((m) => {
+                  const pd = m.currentStageProcessData!;
+                  const remaining = Math.max(0, pd.plannedDuration - pd.daysSpent);
+                  return (
+                    <div
+                      key={m.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "12px",
+                        flexWrap: "wrap",
+                        padding: "10px 12px",
+                        border: "1px solid var(--color-border-subtle)",
+                      }}
+                    >
+                      <div>
+                        <p
+                          style={{
+                            fontFamily: "var(--font-serif)",
+                            fontSize: "13px",
+                            fontWeight: 600,
+                            color: "var(--color-text-primary)",
+                          }}
+                        >
+                          {m.name || `Untitled (id ${m.id})`}
+                        </p>
+                        <p
+                          style={{
+                            fontFamily: "var(--font-ui)",
+                            fontSize: "11px",
+                            color: "var(--color-text-secondary)",
+                          }}
+                        >
+                          {MOVIE_STAGE_LABELS[m.currentStage] ?? `Stage ${m.currentStage}`}
+                          {" \u00b7 "}day {pd.daysSpent} of {pd.plannedDuration}
+                          {" \u00b7 "}{remaining} remaining
+                        </p>
+                      </div>
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        <button
+                          onClick={() => applyToMovieStage(m.id, "trim", stageDaysRemaining)}
+                          style={GHOST_BTN}
+                          onMouseEnter={(e) => goldHover(e, true)}
+                          onMouseLeave={(e) => goldHover(e, false)}
+                        >
+                          {stageDaysRemaining} Days Left
+                        </button>
+                        <button
+                          onClick={() => applyToMovieStage(m.id, "finish", 0)}
+                          style={GHOST_BTN}
+                          onMouseEnter={(e) => goldHover(e, true)}
+                          onMouseLeave={(e) => goldHover(e, false)}
+                        >
+                          Finish
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </>
       )}

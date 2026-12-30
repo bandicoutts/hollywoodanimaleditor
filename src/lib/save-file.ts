@@ -198,6 +198,47 @@ export function hasActiveConstruction(stateJson: StateJson): boolean {
   return (stateJson.buildings ?? []).some((b) => b.state === 1);
 }
 
+export interface MovieStageProcessData {
+  status: number;
+  plannedDuration: number;
+  progress: string;
+  daysSpent: number;
+  suspensionDays: number;
+  [key: string]: unknown;
+}
+
+export interface Movie {
+  id: number;
+  name: string | null;
+  currentStage: number;
+  currentStageProcessData: MovieStageProcessData | null;
+  [key: string]: unknown;
+}
+
+// Verified from save v0.8.74EA live movies: 0 script, 1 pre-production,
+// 2 production, 4 post-production, 5 released. 3 and 6 not observed.
+export const MOVIE_STAGE_LABELS: Record<number, string> = {
+  0: "Script",
+  1: "Pre-Production",
+  2: "Production",
+  3: "Stage 3",
+  4: "Post-Production",
+  5: "Released",
+  6: "Stage 6",
+};
+
+// Process status verified from saves: 0 idle/none, 2 in progress, 3 complete.
+export function getActiveMovieStages(stateJson: StateJson): Movie[] {
+  const movies = (stateJson.movies ?? []) as Movie[];
+  return movies.filter(
+    (m) =>
+      m.currentStageProcessData != null &&
+      m.currentStageProcessData.status === 2 &&
+      typeof m.currentStageProcessData.plannedDuration === "number" &&
+      m.currentStageProcessData.plannedDuration > 0
+  );
+}
+
 // ── Player staff ──────────────────────────────────────────────────────────────
 
 // The player's own staff: studioId is set (they're employed somewhere) but is
