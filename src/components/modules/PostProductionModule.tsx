@@ -7,16 +7,23 @@ import type { StateJson } from "@/lib/save-file";
 // ── Static data ────────────────────────────────────────────────────────────────
 // Quality ids, ranks and availableOnStart flags are taken verbatim from the
 // game's Qualities.json (v0.8.74EA). Gate logic is transcribed from the game's
-// own compiled code (StudioManager.GetAvailableQualityByTypeForPostProd and
-// GetAvailablePrintDevs, disassembled from Assembly-CSharp.dll):
+// own compiled code (StudioManager.GetAvailableQualityByTypeForPostProd,
+// GetAvailablePrintDevs and PolicyManager.IsTrashPostprodQualityEnabled,
+// disassembled from Assembly-CSharp.dll):
 //   - availableOnStart outsource options are always listed;
 //   - in-house STUDIO/STUDIO_IMPROVED need the category building active, and
 //     the *_INHOUSE_* perk for the improved tier;
 //   - the rank-3 outsourcers (HesPro montage, Auditorium orchestra, Panorama
 //     sound) are gated on milestone POLICY_MAJOR_2 (finished && !locked);
-//   - TRASH_* options appear only under the Trash King policy;
+//   - TRASH_* options are gated on milestone POLICY_TRASH_1 (finished && !
+//     locked), regardless of the chosen studio policy;
 //   - in-house printing needs the PRINT building, with PRINT_INHOUSE_QLT_2
-//     unlocking SUPER_IN and PRINT_INHOUSE_QLT_1 unlocking IMPROVED_IN.
+//     unlocking SUPER_IN and PRINT_INHOUSE_QLT_1 unlocking IMPROVED_IN;
+//   - focus group options filter only on availableOnStart (all six are true),
+//     with no building, perk or milestone gate;
+//   - montage IRVINE and printing IMPROVED_OUT are dead config entries: their
+//     availableOnStart is false, the game has no setter for that flag, and no
+//     code path references them, so they are never offered.
 
 type Gate =
   | { kind: "onStart" }
@@ -24,7 +31,7 @@ type Gate =
   | { kind: "major2" }
   | { kind: "trash" }
   | { kind: "printIn"; tier: "SUPER_IN" | "IMPROVED_IN" | "STANDARD_IN" }
-  | { kind: "unknown"; note: string };
+  | { kind: "never" };
 
 interface QualityDef {
   id: string;
@@ -48,7 +55,7 @@ const CATEGORIES: CategoryDef[] = [
     qualities: [
       { id: "NOVAK", label: "Novak", rank: 0, gate: { kind: "onStart" } },
       { id: "WEBB", label: "Webb", rank: 1, gate: { kind: "onStart" } },
-      { id: "IRVINE", label: "Irvine", rank: 0, gate: { kind: "unknown", note: "Locked outsource option; its unlock condition was not verified in the game code." } },
+      { id: "IRVINE", label: "Irvine", rank: 0, gate: { kind: "never" } },
       { id: "HESPRO", label: "HesPro", rank: 3, gate: { kind: "major2" } },
       { id: "STUDIO", label: "In-house Studio", rank: 1, gate: { kind: "inHouse", building: "LAB", perk: "LAB_INHOUSE_IMPROVED", improved: false } },
       { id: "STUDIO_IMPROVED", label: "In-house Studio (Improved)", rank: 2, gate: { kind: "inHouse", building: "LAB", perk: "LAB_INHOUSE_IMPROVED", improved: true } },
@@ -88,7 +95,7 @@ const CATEGORIES: CategoryDef[] = [
     qualities: [
       { id: "IRVINE", label: "Irvine", rank: 0, gate: { kind: "onStart" } },
       { id: "HESPRO", label: "HesPro", rank: 2, gate: { kind: "onStart" } },
-      { id: "IMPROVED_OUT", label: "Improved (outsource)", rank: 1, gate: { kind: "unknown", note: "Locked outsource option; its unlock condition was not verified in the game code." } },
+      { id: "IMPROVED_OUT", label: "Improved (outsource)", rank: 1, gate: { kind: "never" } },
       { id: "SUPER_IN", label: "In-house Super", rank: 0, gate: { kind: "printIn", tier: "SUPER_IN" } },
       { id: "IMPROVED_IN", label: "In-house Improved", rank: 1, gate: { kind: "printIn", tier: "IMPROVED_IN" } },
       { id: "STANDARD_IN", label: "In-house Standard", rank: 2, gate: { kind: "printIn", tier: "STANDARD_IN" } },
@@ -97,7 +104,7 @@ const CATEGORIES: CategoryDef[] = [
   {
     id: "FOCUS_GROUP",
     title: "Focus Group",
-    description: "Test screenings; gates for this category were not verified in the game code",
+    description: "Test screenings; no extra gates, every option is available from the start",
     qualities: [
       { id: "C_OUT", label: "C (outsource)", rank: 0, gate: { kind: "onStart" } },
       { id: "B_OUT", label: "B (outsource)", rank: 1, gate: { kind: "onStart" } },
@@ -111,7 +118,7 @@ const CATEGORIES: CategoryDef[] = [
 
 // ── Gate evaluation ────────────────────────────────────────────────────────────
 
-type Status = "available" | "locked" | "unknown";
+type Status = "available" | "locked" | "never";
 
 interface GateResult {
   status: Status;
@@ -136,8 +143,9 @@ function isMilestoneDone(stateJson: StateJson, id: string): boolean {
 }
 
 function isTrashPolicy(stateJson: StateJson): boolean {
-  const p = (stateJson as { mainPolicyId?: unknown }).mainPolicyId;
-  return typeof p === "string" && p.toUpperCase().includes("TRASH");
+  // Verified: PolicyManager.IsTrashPostprodQualityEnabled is exactly
+  // IsMilestoneDone("POLICY_TRASH_1"); the chosen policy id is not consulted.
+  return isMilestoneDone(stateJson, "POLICY_TRASH_1");
 }
 
 function evaluateGate(stateJson: StateJson, gate: Gate): GateResult {
@@ -172,8 +180,8 @@ function evaluateGate(stateJson: StateJson, gate: Gate): GateResult {
     case "trash": {
       const active = isTrashPolicy(stateJson);
       return active
-        ? { status: "available", reason: "Available: Trash King is your active studio policy." }
-        : { status: "locked", reason: "Blocked: requires the Trash King studio policy as your active policy." };
+        ? { status: "available", reason: "Available: milestone POLICY_TRASH_1 is finished." }
+        : { status: "locked", reason: "Blocked: finish milestone POLICY_TRASH_1 — 6 Sequels in One Year (Trash King chain)." };
     }
 
     case "printIn": {
@@ -190,8 +198,8 @@ function evaluateGate(stateJson: StateJson, gate: Gate): GateResult {
       return { status: "available", reason: "Available: PRINT built + required perk opened." };
     }
 
-    case "unknown":
-      return { status: "unknown", reason: gate.note };
+    case "never":
+      return { status: "never", reason: "Unused config entry: the game never offers this option (verified in Assembly-CSharp.dll v0.8.74EA)." };
   }
 }
 
@@ -200,7 +208,7 @@ function evaluateGate(stateJson: StateJson, gate: Gate): GateResult {
 const STATUS_META: Record<Status, { label: string; color: string; border: string }> = {
   available: { label: "Available", color: "var(--color-success, #8fbc55)", border: "#8fbc5555" },
   locked: { label: "Locked", color: "var(--color-warning, #c9a44a)", border: "#c9a44a55" },
-  unknown: { label: "Unknown", color: "var(--color-text-muted)", border: "var(--color-border)" },
+  never: { label: "Never", color: "var(--color-text-muted)", border: "var(--color-border)" },
 };
 
 function QualityRow({ def, result }: { def: QualityDef; result: GateResult }) {
